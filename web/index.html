@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LCS DNA Manusia vs Simpanse</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@3.0.2/dist/chartjs-plugin-zoom.min.js"></script>
   <style>
     body { font-family: Arial, sans-serif; max-width: 900px; margin: auto; padding: 16px; }
     .kotak { border: 1px solid #ccc; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
@@ -51,6 +52,9 @@
   <!--  ini grafik nya -->
   <div class="kotak">
     <h3>Grafik Running Time</h3>
+    <p style="font-size: 13px; color: #555">Mode Zoom: tarik dari kiri ke kanan di bagian n yang mau dilihat. Mode Geser: tarik grafik ke kiri/kanan. Scroll mouse (HP: cubit dua jari) juga bisa zoom.</p>
+    <button id="tombolMode" onclick="gantiMode()">Mode: Zoom (klik untuk Geser)</button>
+    <button onclick="grafik.resetZoom()">Reset zoom</button>
     <canvas id="grafik"></canvas>
   </div>
 
@@ -76,8 +80,46 @@
 
   <script>
     let hasil = []; // hasil hasil pengujian   
-    const daftarUkuran = [1, 10, 20, 50, 100, 200, 500, 1000, 2000, 3000,
+    const daftarUkuran = [1, 10, 20, 50, 100, 200, 300, 400, 500, 1000, 2000, 3000,
                           4000, 5000, 6000, 7000, 8000, 9000, 10000];
+
+    // setelah zoom: kalau tarikan dimulai dekat sumbu kiri, mulai dari n = 0 supaya n = 1, 10, 20 ikut terlihat
+    function sesudahZoom({ chart }) {
+      if (!chart.isZoomedOrPanned()) return; // setelah Reset zoom: biarkan otomatis
+      const x = chart.scales.x;
+      if (x.min < (x.max - x.min) * 0.3) chart.zoomScale("x", { min: 0, max: x.max }, "none");
+      sesuaikanSumbuY({ chart });
+    }
+
+    // nilai garis di posisi n tertentu (garis lurus di antara dua titik terdekat)
+    function nilaiGaris(data, n) {
+      for (let i = 0; i < data.length - 1; i++) {
+        const a = data[i], b = data[i + 1];
+        if (a.x <= n && n <= b.x && a.x < b.x) {
+          return a.y + (b.y - a.y) * (n - a.x) / (b.x - a.x);
+        }
+      }
+      return 0; // n di luar garis
+    }
+
+    // sumbu waktu mulai dari 0 sampai bagian garis tertinggi yang kelihatan
+    function sesuaikanSumbuY({ chart }) {
+      if (!chart.isZoomedOrPanned()) return;
+      const x = chart.scales.x;
+      let maks = 0;
+      for (const ds of chart.data.datasets) {
+        // titik-titik yang ada di dalam jendela zoom
+        for (const p of ds.data) {
+          if (p.x >= x.min && p.x <= x.max && p.y > maks) maks = p.y;
+        }
+        // garis yang terpotong di tepi kiri dan kanan jendela zoom
+        const kiri = nilaiGaris(ds.data, x.min);
+        const kanan = nilaiGaris(ds.data, x.max);
+        if (kiri > maks) maks = kiri;
+        if (kanan > maks) maks = kanan;
+      }
+      if (maks > 0) chart.zoomScale("y", { min: 0, max: maks * 1.1 }, "none");
+    }
 
     // pembuatannya grafik kosong 
     const grafik = new Chart(document.getElementById("grafik"), {
@@ -90,12 +132,40 @@
       },
       options: {
         animation: false,
+        plugins: {
+          zoom: {
+            zoom: {
+              drag: { enabled: true, backgroundColor: "rgba(0, 0, 255, 0.15)" },
+              wheel: { enabled: true },
+              pinch: { enabled: true },
+              mode: "x",
+              onZoomComplete: sesudahZoom
+            },
+            pan: { enabled: true, mode: "x", modifierKey: "ctrl", onPanComplete: sesuaikanSumbuY },
+            limits: {
+              x: { min: 0, max: 10000 }
+            }
+          }
+        },
         scales: {
           x: { title: { display: true, text: "Input size n" } },
           y: { title: { display: true, text: "Waktu (ms)" } }
         }
       }
     });
+
+    // tombol pindah mode: Zoom (tarik = pilih bagian) atau Geser (tarik = pindahkan grafik)
+    let modeGeser = false;
+    function gantiMode() {
+      modeGeser = !modeGeser;
+      const z = grafik.options.plugins.zoom;
+      z.zoom.drag.enabled = !modeGeser;
+      z.pan.modifierKey = modeGeser ? null : "ctrl";
+      grafik.canvas.style.cursor = modeGeser ? "grab" : "";
+      document.getElementById("tombolMode").innerText =
+        modeGeser ? "Mode: Geser (klik untuk Zoom)" : "Mode: Zoom (klik untuk Geser)";
+      grafik.update("none");
+    }
 
     // panggil backendnya go dari radit
     async function uji(n) {
@@ -159,6 +229,7 @@
       // grafik kasus yang lagi dipilih
       const kasus = document.getElementById("kasus").value;
       const dipilih = hasil.filter(h => h.kasus === kasus);
+      grafik.resetZoom("none"); // data berubah: kembalikan zoom dulu (mencegah error Chart.js)
       grafik.data.datasets[0].data = dipilih.filter(h => h.iteratif_ns >= 0).map(h => ({ x: h.n, y: h.iteratif_ns / 1000000 }));
       grafik.data.datasets[1].data = dipilih.filter(h => h.rekursif_ns >= 0).map(h => ({ x: h.n, y: h.rekursif_ns / 1000000 }));
       grafik.update();

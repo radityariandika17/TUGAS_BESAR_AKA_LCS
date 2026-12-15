@@ -66,39 +66,3 @@ func LoadDataset(filename string) ([]DNARecord, error) {
 
 	return records, nil
 }
-
-func GroupByClass(records []DNARecord) map[int][]DNARecord {
-	groups := make(map[int][]DNARecord)
-
-	for _, record := range records {
-		groups[record.Class] = append(groups[record.Class], record)
-	}
-
-	return groups
-}
-func PairByClass(humanGroups map[int][]DNARecord, chimpGroups map[int][]DNARecord) []DNAPair {
-	var pairs []DNAPair
-
-	for class := 0; class <= 6; class++ {
-		humanRecords := humanGroups[class]
-		chimpRecords := chimpGroups[class]
-
-		jumlahPasangan := len(humanRecords)
-		if len(chimpRecords) < jumlahPasangan {
-			jumlahPasangan = len(chimpRecords)
-		}
-
-		for i := 0; i < jumlahPasangan; i++ {
-			pair := DNAPair{
-				Class:         class,
-				Index:         i,
-				HumanSequence: humanRecords[i].Sequence,
-				ChimpSequence: chimpRecords[i].Sequence,
-			}
-
-			pairs = append(pairs, pair)
-		}
-	}
-
-	return pairs
-}
