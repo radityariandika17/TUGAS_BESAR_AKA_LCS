@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LCS DNA Manusia dan Simpanse</title>
+
+  <!-- huruf (font) dan library grafik, butuh internet -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/atkinson-hyperlegible-next@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/atkinson-hyperlegible-mono@5/500.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@3.0.2/dist/chartjs-plugin-zoom.min.js"></script>
+
+  <style>
+    /* ---------- warna, cukup diganti di sini ---------- */
+    :root {
+      --hijau: #14504f;
+      --hijau-muda: #b9d8d3;
+      --beda: #ffd45c;
+      --latar: #eef4f2;
+      --garis: #cddbd7;
+      --teks: #17302f;
+      --teks-redup: #506866;
+      --iteratif: #1f6fb2;
+      --rekursif: #d9541e;
+      --salah: #a52714;
+    }
+
+    /* ---------- dasar ---------- */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--latar);
+      color: var(--teks);
+      font-family: "Atkinson Hyperlegible Next Variable", "Segoe UI", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .isi { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+    h2 { font-size: 21px; line-height: 1.25; font-weight: 700; }
+    .redup { color: var(--teks-redup); font-size: 15px; }
+    :focus-visible { outline: 3px solid var(--beda); outline-offset: 2px; box-shadow: 0 0 0 2px var(--hijau); }
+
+    /* ---------- kepala halaman ---------- */
+    header { background: var(--hijau); color: white; padding: 36px 0 28px; }
+    header p { color: var(--hijau-muda); }
+    header .pembuka { margin-top: 8px; font-size: 18px; max-width: 62ch; }
+
+    /* dua baris DNA yang disejajarkan */
+    .dna {
+      display: flex;
+      margin: 28px 0 10px;
+      font-family: "Atkinson Hyperlegible Mono", Consolas, monospace;
+      font-size: 17px;
+      font-weight: 500;
+      line-height: 28px;
+    }
+    .dna-nama { flex: none; width: 92px; font-family: "Atkinson Hyperlegible Next Variable", "Segoe UI", Arial, sans-serif; font-size: 15px; color: var(--hijau-muda); }
+    .dna-nama span, .kolom span { display: block; height: 28px; }
+    .dna-nama span:nth-child(2), .kolom span:nth-child(2) { height: 14px; line-height: 12px; }
+    .dna-huruf { display: flex; flex: 1; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--hijau-muda) transparent; }
+    .kolom { flex: 1 0 13px; text-align: center; }
+    .kolom span:nth-child(2) { color: var(--hijau-muda); opacity: 0.7; font-size: 11px; }
+    .kolom.beda { background: var(--beda); color: var(--teks); border-radius: 3px; }
+
+    /* ---------- baris pengaturan ---------- */
+    .pengaturan { background: white; border-bottom: 1px solid var(--garis); padding: 20px 0; }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    #kontrol { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-end; }
+    .judul-pilihan { display: block; padding: 0; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+
+    .pilihan { display: inline-flex; border: 1px solid var(--hijau); border-radius: 6px; overflow: hidden; }
+    .pilihan label { cursor: pointer; }
+    .pilihan input { position: absolute; opacity: 0; }
+    .pilihan span { display: block; padding: 8px 14px; }
+    .pilihan label + label span { border-left: 1px solid var(--hijau); }
+    .pilihan input:checked + span { background: var(--hijau); color: white; }
+    .pilihan input:focus-visible + span { outline: 3px solid var(--beda); outline-offset: -4px; }
+
+    input[type="number"], select {
+      font: inherit; color: inherit; background: white;
+      border: 1px solid var(--hijau); border-radius: 6px; padding: 7px 10px; height: 42px;
+    }
+    input[type="number"] { width: 120px; }
+
+    button {
+      font: inherit; font-weight: 600; cursor: pointer; height: 42px; padding: 0 16px;
+      border: 1px solid var(--hijau); border-radius: 6px; background: white; color: var(--hijau);
+    }
+    button:hover { background: var(--latar); }
+    button.utama { background: var(--hijau); color: white; }
+    button.utama:hover { background: #0e3d3c; }
+    button.polos { border-color: transparent; background: none; text-decoration: underline; padding: 0 4px; }
+    :disabled { cursor: not-allowed; }
+    #kontrol:disabled { opacity: 0.55; }
+    .tombol { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; min-height: 42px; }
+    .status.salah { color: var(--salah); font-weight: 600; }
+    progress { width: 220px; height: 8px; accent-color: var(--hijau); }
+    [hidden] { display: none !important; }
+
+    /* ---------- grafik + perbandingan ---------- */
+    .hasil { display: grid; grid-template-columns: minmax(0, 1fr) 340px; background: white; border: 1px solid var(--garis); border-radius: 8px; margin: 28px 0; }
+    .hasil > section { padding: 24px; min-width: 0; }
+    .hasil > section + section { border-left: 1px solid var(--garis); }
+    .judul-baris { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+    .wadah-grafik { position: relative; height: 380px; margin: 16px 0 12px; }
+    .kosong { position: absolute; inset: 0; background: var(--latar); border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: var(--teks-redup); pointer-events: none; }
+    .alat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 15px; }
+    .alat .pilihan span { padding: 5px 12px; }
+    .alat button { height: 36px; }
+
+    .batang { margin-top: 20px; }
+    .batang-atas { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+    .batang-atas b { font-weight: 600; }
+    .batang-jalur { height: 24px; margin-top: 4px; border-left: 2px solid var(--teks-redup); }
+    .batang-isi { height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; }
+    .kesimpulan { margin: 24px 0 12px; font-size: 19px; line-height: 1.35; font-weight: 600; }
+
+    /* ---------- tabel ---------- */
+    .bagian-tabel { margin-bottom: 56px; }
+    .gulir { overflow-x: auto; margin-top: 12px; background: white; border: 1px solid var(--garis); border-radius: 8px; }
+    table { border-collapse: collapse; width: 100%; min-width: 760px; font-variant-numeric: tabular-nums; }
+    th, td { white-space: nowrap; padding: 9px 16px; text-align: right; border-bottom: 1px solid var(--garis); }
+    th { font-size: 15px; font-weight: 600; background: #e0ebe8; }
+    th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr.terpilih { background: #fff3cc; }
+    td.pesan { text-align: center !important; padding: 28px; color: var(--teks-redup); }
+
+    /* ---------- layar HP ---------- */
+    @media (max-width: 860px) {
+      .isi { padding: 0 16px; }
+      h1 { font-size: 31px; }
+      header { padding: 26px 0 20px; }
+      .dna-nama { width: 78px; }
+      .hasil { grid-template-columns: minmax(0, 1fr); }
+      .hasil > section { padding: 18px 16px; }
+      .hasil > section + section { border-left: 0; border-top: 1px solid var(--garis); }
+      .wadah-grafik { height: 300px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="isi">
+      <h1>LCS DNA manusia dan simpanse</h1>
+      <p class="pembuka">Ukur waktu jalan algoritma LCS iteratif dan rekursif pada pasangan gen yang sama.</p>
+
+      <!-- diisi oleh tampilkanDNA() -->
+      <div class="dna" aria-hidden="true">
+        <div class="dna-nama"><span id="namaX"></span><span></span><span id="namaY"></span></div>
+        <div class="dna-huruf" id="dnaHuruf"></div>
+      </div>
+      <p id="keteranganDNA"></p>
+    </div>
+  </header>
+
+  <div class="pengaturan">
+    <div class="isi">
+      <!-- fieldset ini dimatikan (disabled) selama pengujian berjalan -->
+      <fieldset id="kontrol">
+        <fieldset>
+          <legend class="judul-pilihan">Kasus</legend>
+          <div class="pilihan">
+            <label><input type="radio" name="kasus" value="asli" checked onchange="gantiKasus()"><span>Data asli</span></label>
+            <label><input type="radio" name="kasus" value="best" onchange="gantiKasus()"><span>Best case</span></label>
+            <label><input type="radio" name="kasus" value="worst" onchange="gantiKasus()"><span>Worst case</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="judul-pilihan">Algoritma</legend>
+          <div class="pilihan">
+            <label><input type="radio" name="algoritma" value="keduanya" checked><span>Keduanya</span></label>
+            <label><input type="radio" name="algoritma" value="iteratif"><span>Iteratif</span></label>
+            <label><input type="radio" name="algoritma" value="rekursif"><span>Rekursif</span></label>
+          </div>
+        </fieldset>
+
+        <div>
+          <label class="judul-pilihan" for="n">Ukuran input n</label>
+          <input type="number" id="n" value="1000" min="1" max="10000">
+        </div>
+
+        <div class="tombol">
+          <button class="utama" onclick="jalankanSatu()">Jalankan</button>
+          <button onclick="jalankanSemua()">Jalankan semua ukuran</button>
+        </div>
+      </fieldset>
+
+      <div class="status" id="kotakStatus">
+        <span id="status" role="status">Isi n dari 1 sampai 10.000, lalu klik Jalankan.</span>
+        <progress id="kemajuan" value="0" max="1" aria-label="Kemajuan pengujian" hidden></progress>
+        <button id="tombolBerhenti" onclick="mintaBerhenti()" hidden>Berhenti</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="isi">
+    <div class="hasil">
+
+      <!-- grafik garis: semua n -->
+      <section>
+        <div class="judul-baris">
+          <h2 id="judulGrafik">Waktu jalan</h2>
+          <div class="alat">
+            <span>Tarik grafik untuk</span>
+            <div class="pilihan">
+              <label><input type="radio" name="mode" value="zoom" checked onchange="gantiMode()"><span>Zoom</span></label>
+              <label><input type="radio" name="mode" value="geser" onchange="gantiMode()"><span>Geser</span></label>
+            </div>
+            <button onclick="grafik.resetZoom()">Reset zoom</button>
+          </div>
+        </div>
+        <div class="wadah-grafik">
+          <canvas id="grafik" role="img" aria-label="Grafik waktu jalan iteratif dan rekursif. Angkanya ada di tabel."></canvas>
+          <div class="kosong" id="grafikKosong">Belum ada hasil untuk kasus ini.<br>Klik Jalankan semua ukuran untuk mengisi grafik.</div>
+        </div>
+        <p class="redup">Klik satu titik untuk membandingkan kedua algoritma di n itu. Roda mouse juga bisa untuk zoom.</p>
+      </section>
+
+      <!-- grafik batang: satu n -->
+      <section>
+        <div class="judul-baris">
+          <h2><label for="pilihN">Perbandingan di n</label></h2>
+          <select id="pilihN" onchange="pilihTitik(Number(this.value))"></select>
+        </div>
+        <div id="isiTitik"></div>
+      </section>
+    </div>
+
+    <section class="bagian-tabel">
+      <div class="judul-baris">
+        <h2>Semua hasil</h2>
+        <button class="polos" id="tombolHapus" onclick="hapus()">Hapus semua hasil</button>
+      </div>
+      <p class="redup">Kemiripan = panjang LCS ÷ n × 100.</p>
+      <div class="gulir">
+        <table>
+          <thead>
+            <tr>
+              <th>Kasus</th>
+              <th>n</th>
+              <th>Iteratif (ms)</th>
+              <th>Rekursif (ms)</th>
+              <th>Panjang LCS</th>
+              <th>Kemiripan (%)</th>
+              <th>Lebih cepat</th>
+            </tr>
+          </thead>
+          <tbody id="isiTabel"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ==================== DATA ====================
+    let hasil = [];          // semua hasil pengujian
+    let nTerpilih = null;    // n yang tampil di grafik batang
+    let berhenti = false;    // jadi true kalau tombol Berhenti diklik
+
+    const daftarUkuran = [1, 10, 20, 50, 100, 200, 300, 400, 500, 1000, 2000, 3000,
+                          4000, 5000, 6000, 7000, 8000, 9000, 10000];
+    const namaKasus = { asli: "Data asli", best: "Best case", worst: "Worst case" };
+    const urutanKasus = ["asli", "best", "worst"];
+
+    // potongan asli dari dataset: huruf ke-3208 sampai 3287 gen terpanjang
+    const potonganManusia  = "CAGAGCATATCCATATTTGTTAATGAAGATGGTATCCCGGAAACAGATGAGCCCTTTTATATAATCCTCTTGAATTCAAC";
+    const potonganSimpanse = "CAGAGCATATCCGTATTTGTTAATGAAGATGGTATCCCAGAAACAGATGAGCCCTTTTATATAATCCTCTTTAATTCAAC";
+
+    // ==================== FUNGSI KECIL ====================
+    function ambil(id) {
+      return document.getElementById(id);
+    }
+
+    // nilai pilihan yang sedang aktif, contoh: pilihan("kasus") -> "asli"
+    function pilihan(nama) {
+      return document.querySelector('input[name="' + nama + '"]:checked').value;
+    }
+
+    // tulis angka gaya Indonesia, contoh: angka(1234.5, 2) -> "1.234,50"
+    function angka(nilai, desimal) {
+      return nilai.toLocaleString("id-ID", { minimumFractionDigits: desimal, maximumFractionDigits: desimal });
+    }
+
+    // nanodetik ke milidetik; -1 artinya algoritma belum dijalankan
+    function keMs(ns) {
+      if (ns < 0) return "-";
+      return angka(ns / 1000000, 4);
+    }
+
+    // contoh hasil: { nama: "Iteratif", kali: 2.4 }, atau null kalau salah satu belum ada
+    function cariTercepat(h) {
+      if (h.iteratif_ns <= 0 || h.rekursif_ns <= 0) return null;
+      if (h.iteratif_ns <= h.rekursif_ns) {
+        return { nama: "Iteratif", lawan: "rekursif", kali: h.rekursif_ns / h.iteratif_ns };
+      }
+      return { nama: "Rekursif", lawan: "iteratif", kali: h.iteratif_ns / h.rekursif_ns };
+    }
+
+    function tulisStatus(teks, salah) {
+      ambil("status").innerText = teks;
+      ambil("kotakStatus").classList.toggle("salah", salah === true);
+    }
+
+    // ==================== DUA BARIS DNA DI ATAS ====================
+    function tampilkanDNA() {
+      const kasus = pilihan("kasus");
+      let x = potonganManusia;
+      let y = potonganSimpanse;
+      let namaX = "Manusia";
+      let namaY = "Simpanse";
+      let keterangan = "Huruf ke-3.208 sampai 3.287 dari gen terpanjang di dataset. Ada 3 huruf yang berbeda di potongan ini.";
+
+      if (kasus === "best") {
+        y = potonganManusia;
+        namaY = "Manusia";
+        keterangan = "Best case: kedua string sama persis, jadi panjang LCS = n.";
+      } else if (kasus === "worst") {
+        x = "A".repeat(potonganManusia.length);
+        y = "C".repeat(potonganManusia.length);
+        namaX = "String X";
+        namaY = "String Y";
+        keterangan = "Worst case: X berisi A semua dan Y berisi C semua, jadi panjang LCS = 0.";
+      }
+
+      let isi = "";
+      for (let i = 0; i < x.length; i++) {
+        const sama = x[i] === y[i];
+        // di worst case semua huruf berbeda, jadi tidak perlu diberi warna
+        const kelas = !sama && kasus === "asli" ? "kolom beda" : "kolom";
+        isi += '<div class="' + kelas + '"><span>' + x[i] + "</span><span>" + (sama ? "|" : "") +
+               "</span><span>" + y[i] + "</span></div>";
+      }
+      ambil("namaX").innerText = namaX;
+      ambil("namaY").innerText = namaY;
+      ambil("dnaHuruf").innerHTML = isi;
+      ambil("keteranganDNA").innerText = keterangan;
+    }
+
+    // ==================== GRAFIK GARIS ====================
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.font.size = 14;
+    Chart.defaults.color = "#506866";
+
+    // titik yang sedang dipilih digambar lebih besar
+    function ukuranTitik(titik) {
+      return titik.raw && titik.raw.x === nTerpilih ? 8 : 4;
+    }
+
+    function buatGaris(nama, warna) {
+      return {
+        label: nama, data: [], showLine: true, borderWidth: 2,
+        borderColor: warna, backgroundColor: warna,
+        pointRadius: ukuranTitik, pointHoverRadius: 8,
+        pointBorderColor: "white", pointBorderWidth: 1.5
+      };
+    }
+
+    const grafik = new Chart(ambil("grafik"), {
+      type: "scatter",
+      data: { datasets: [buatGaris("Iteratif", "#1f6fb2"), buatGaris("Rekursif", "#d9541e")] },
+      options: {
+        animation: false,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 4 } },
+        locale: "id-ID",
+        interaction: { mode: "nearest", axis: "x", intersect: false },
+        onClick: function (kejadian, titik) {
+          if (titik.length === 0) return;
+          const t = titik[0];
+          pilihTitik(grafik.data.datasets[t.datasetIndex].data[t.index].x);
+        },
+        plugins: {
+          legend: { align: "start", labels: { padding: 16, usePointStyle: true, pointStyle: "circle", boxHeight: 8, color: "#17302f" } },
+          tooltip: {
+            callbacks: {
+              title: titik => titik.length > 0 ? "n = " + angka(titik[0].raw.x, 0) : "",
+              label: titik => " " + titik.dataset.label + ": " + angka(titik.raw.y, 4) + " ms"
+            }
+          },
+          zoom: {
+            zoom: {
+              drag: { enabled: true, backgroundColor: "rgba(20, 80, 79, 0.15)" },
+              wheel: { enabled: true },
+              pinch: { enabled: true },
+              mode: "x",
+              onZoomComplete: sesudahZoom
+            },
+            pan: { enabled: true, mode: "x", modifierKey: "ctrl", onPanComplete: sesuaikanSumbuY },
+            limits: { x: { min: 0, max: 10000 } }
+          }
+        },
+        scales: {
+          x: { min: 0, ticks: { includeBounds: false }, title: { display: true, text: "Ukuran input n" }, grid: { display: false } },
+          y: { min: 0, ticks: { includeBounds: false }, title: { display: true, text: "Waktu (ms)" }, grid: { color: "#e3ebe9" } }
+        }
+      }
+    });
+
+    // setelah zoom: kalau tarikan dimulai dekat sumbu kiri, mulai dari n = 0 supaya n = 1, 10, 20 ikut terlihat
+    function sesudahZoom({ chart }) {
+      if (!chart.isZoomedOrPanned()) return; // setelah Reset zoom: biarkan otomatis
+      const x = chart.scales.x;
+      if (x.min < (x.max - x.min) * 0.3) chart.zoomScale("x", { min: 0, max: x.max }, "none");
+      sesuaikanSumbuY({ chart });
+    }
+
+    // nilai garis di posisi n tertentu (garis lurus di antara dua titik terdekat)
+    function nilaiGaris(data, n) {
+      for (let i = 0; i < data.length - 1; i++) {
+        const a = data[i], b = data[i + 1];
+        if (a.x <= n && n <= b.x && a.x < b.x) {
+          return a.y + (b.y - a.y) * (n - a.x) / (b.x - a.x);
+        }
+      }
+      return 0; // n di luar garis
+    }
+
+    // sumbu waktu mulai dari 0 sampai bagian garis tertinggi yang kelihatan
+    function sesuaikanSumbuY({ chart }) {
+      if (!chart.isZoomedOrPanned()) return;
+      const x = chart.scales.x;
+      let maks = 0;
+      for (const ds of chart.data.datasets) {
+        for (const p of ds.data) {
+          if (p.x >= x.min && p.x <= x.max && p.y > maks) maks = p.y;
+        }
+        // garis yang terpotong di tepi kiri dan kanan jendela zoom
+        maks = Math.max(maks, nilaiGaris(ds.data, x.min), nilaiGaris(ds.data, x.max));
+      }
+      if (maks > 0) chart.zoomScale("y", { min: 0, max: maks * 1.1 }, "none");
+    }
+
+    // Zoom: tarik = pilih bagian. Geser: tarik = pindahkan grafik.
+    function gantiMode() {
+      const geser = pilihan("mode") === "geser";
+      const z = grafik.options.plugins.zoom;
+      z.zoom.drag.enabled = !geser;
+      z.pan.modifierKey = geser ? null : "ctrl";
+      grafik.canvas.style.cursor = geser ? "grab" : "";
+      grafik.update("none");
+    }
+
+    // ==================== MEMANGGIL BACKEND GO ====================
+    // mengembalikan true kalau berhasil
+    async function uji(n, algoritma, kasus) {
+      let data;
+      try {
+        const respon = await fetch("/api/lcs?n=" + n + "&algoritma=" + algoritma + "&kasus=" + kasus);
+        if (!respon.ok) {
+          tulisStatus("Gagal di n = " + n + ": " + await respon.text(), true);
+          return false;
+        }
+        data = await respon.json();
+      } catch (e) {
+        tulisStatus("Server Go tidak menjawab. Jalankan go run . di terminal, lalu coba lagi.", true);
+        return false;
+      }
+
+      // kalau n ini sudah pernah diuji, waktu algoritma yang tidak dijalankan sekarang tetap dipakai
+      const lama = hasil.find(h => h.kasus === data.kasus && h.n === data.n);
+      if (lama) {
+        if (data.iteratif_ns < 0) data.iteratif_ns = lama.iteratif_ns;
+        if (data.rekursif_ns < 0) data.rekursif_ns = lama.rekursif_ns;
+      }
+
+      hasil = hasil.filter(h => h !== lama);
+      hasil.push(data);
+      hasil.sort((a, b) => urutanKasus.indexOf(a.kasus) - urutanKasus.indexOf(b.kasus) || a.n - b.n);
+      nTerpilih = data.n;
+      tampilkan();
+      return true;
+    }
+
+    // kunci pengaturan selama pengujian supaya hasil antar kasus tidak tercampur
+    function kunci(sedangJalan) {
+      ambil("kontrol").disabled = sedangJalan;
+      ambil("tombolHapus").disabled = sedangJalan;
+    }
+
+    async function jalankanSatu() {
+      const n = Number(ambil("n").value);
+      if (!Number.isInteger(n) || n < 1 || n > 10000) {
+        tulisStatus("n harus bilangan bulat dari 1 sampai 10.000.", true);
+        ambil("n").focus();
+        return;
+      }
+      kunci(true);
+      tulisStatus("Menjalankan n = " + angka(n, 0) + "…");
+      const berhasil = await uji(n, pilihan("algoritma"), pilihan("kasus"));
+      if (berhasil) tulisStatus("Selesai untuk n = " + angka(n, 0) + ".");
+      kunci(false);
+    }
+
+    async function jalankanSemua() {
+      const algoritma = pilihan("algoritma");
+      const kasus = pilihan("kasus");
+      const total = daftarUkuran.length;
+      let selesai = 0;
+      let gagal = false;
+
+      berhenti = false;
+      kunci(true);
+      ambil("kemajuan").max = total;
+      ambil("kemajuan").value = 0;
+      ambil("kemajuan").hidden = false;
+      ambil("tombolBerhenti").hidden = false;
+
+      for (const n of daftarUkuran) {
+        if (berhenti) break;
+        tulisStatus("Menjalankan n = " + angka(n, 0) + " (" + (selesai + 1) + " dari " + total + ")");
+        const berhasil = await uji(n, algoritma, kasus);
+        if (!berhasil) { gagal = true; break; } // pesan error tetap terlihat
+        selesai++;
+        ambil("kemajuan").value = selesai;
+      }
+
+      ambil("kemajuan").hidden = true;
+      ambil("tombolBerhenti").hidden = true;
+      kunci(false);
+      if (gagal) return;
+      if (selesai < total) tulisStatus("Berhenti setelah " + selesai + " dari " + total + " ukuran.");
+      else tulisStatus("Selesai, " + total + " ukuran sudah diuji.");
+    }
+
+    function mintaBerhenti() {
+      berhenti = true; // ukuran yang sedang berjalan diselesaikan dulu
+      tulisStatus("Berhenti setelah ukuran ini selesai…");
+    }
+
+    function hapus() {
+      hasil = [];
+      nTerpilih = null;
+      tampilkan();
+      tulisStatus("Semua hasil sudah dihapus.");
+    }
+
+    // ==================== MENAMPILKAN HASIL ====================
+    function gantiKasus() {
+      tampilkanDNA();
+      tampilkan();
+    }
+
+    // dipanggil setiap kali data atau kasus berubah
+    function tampilkan() {
+      const kasus = pilihan("kasus");
+      const dipilih = hasil.filter(h => h.kasus === kasus);
+
+      ambil("judulGrafik").innerText = "Waktu jalan, " + namaKasus[kasus].toLowerCase();
+      ambil("grafikKosong").hidden = dipilih.length > 0;
+      ambil("grafik").style.visibility = dipilih.length > 0 ? "visible" : "hidden";
+
+      grafik.resetZoom("none"); // data berubah: kembalikan zoom dulu (mencegah error Chart.js)
+      grafik.data.datasets[0].data = dipilih.filter(h => h.iteratif_ns >= 0).map(h => ({ x: h.n, y: h.iteratif_ns / 1000000 }));
+      grafik.data.datasets[1].data = dipilih.filter(h => h.rekursif_ns >= 0).map(h => ({ x: h.n, y: h.rekursif_ns / 1000000 }));
+      grafik.update();
+
+      tampilkanTitik();
+      tampilkanTabel();
+    }
+
+    function pilihTitik(n) {
+      nTerpilih = n;
+      grafik.update("none");
+      tampilkanTitik();
+      tampilkanTabel();
+    }
+
+    function buatBatang(nama, ns, terbesar, warna) {
+      const lebar = ns > 0 ? ns / terbesar * 100 : 0;
+      const teks = ns < 0 ? "belum dijalankan" : keMs(ns) + " ms";
+      const isi = ns < 0 ? "" : '<div class="batang-isi" style="width:' + lebar + "%;background:" + warna + '"></div>';
+      return '<div class="batang"><div class="batang-atas"><b>' + nama + "</b><span>" + teks +
+             '</span></div><div class="batang-jalur">' + isi + "</div></div>";
+    }
+
+    // grafik batang di satu n
+    function tampilkanTitik() {
+      const dipilih = hasil.filter(h => h.kasus === pilihan("kasus"));
+      const h = dipilih.find(h => h.n === nTerpilih);
+
+      let opsi = h ? "" : "<option>-</option>";
+      for (const d of dipilih) {
+        opsi += '<option value="' + d.n + '"' + (d === h ? " selected" : "") + ">" + angka(d.n, 0) + "</option>";
+      }
+      ambil("pilihN").innerHTML = opsi;
+      ambil("pilihN").disabled = dipilih.length === 0;
+
+      if (!h) {
+        ambil("isiTitik").innerHTML = '<p class="redup" style="margin-top:16px">' +
+          (dipilih.length === 0 ? "Jalankan satu ukuran dulu. Hasilnya muncul di sini." : "Pilih n dari daftar atau klik titik di grafik.") + "</p>";
+        return;
+      }
+
+      const terbesar = Math.max(h.iteratif_ns, h.rekursif_ns);
+      const cepat = cariTercepat(h);
+      const kesimpulan = cepat
+        ? cepat.nama + " " + angka(cepat.kali, 2) + "× lebih cepat dari " + cepat.lawan + "."
+        : "Jalankan kedua algoritma di n ini untuk membandingkan.";
+
+      ambil("isiTitik").innerHTML =
+        buatBatang("Iteratif", h.iteratif_ns, terbesar, "var(--iteratif)") +
+        buatBatang("Rekursif", h.rekursif_ns, terbesar, "var(--rekursif)") +
+        '<p class="kesimpulan">' + kesimpulan + "</p>" +
+        '<p class="redup">Panjang LCS ' + angka(h.panjang_lcs, 0) + " dari " + angka(h.n, 0) +
+        " huruf, kemiripan " + angka(h.panjang_lcs / h.n * 100, 2) + "%.</p>";
+    }
+
+    // tabel berisi semua kasus; baris yang sedang dipilih diberi warna kuning
+    function tampilkanTabel() {
+      let baris = "";
+      for (const h of hasil) {
+        const cepat = cariTercepat(h);
+        const kelas = h.kasus === pilihan("kasus") && h.n === nTerpilih ? ' class="terpilih"' : "";
+        baris += "<tr" + kelas + "><td>" + namaKasus[h.kasus] + "</td><td>" + angka(h.n, 0) +
+                 "</td><td>" + keMs(h.iteratif_ns) + "</td><td>" + keMs(h.rekursif_ns) +
+                 "</td><td>" + angka(h.panjang_lcs, 0) + "</td><td>" + angka(h.panjang_lcs / h.n * 100, 2) +
+                 "</td><td>" + (cepat ? cepat.nama + " " + angka(cepat.kali, 2) + "×" : "-") + "</td></tr>";
+      }
+      if (baris === "") baris = '<tr><td class="pesan" colspan="7">Belum ada hasil.</td></tr>';
+      ambil("isiTabel").innerHTML = baris;
+      ambil("tombolHapus").hidden = hasil.length === 0;
+    }
+
+    // isi awal halaman
+    gantiKasus();
+  </script>
+</body>
+</html>
